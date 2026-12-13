@@ -1,0 +1,13 @@
+{
+  "name": "hub-coder",
+  "version": "1.0.0",
+  "description": "Block coding in the browser for the WeDo 2.0 Smart Hub, over Web Bluetooth",
+  "private": true,
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node tests/simulated-hub.test.js && node tests/blocks.test.js"
+  },
+  "dependencies": {
+    "blockly": "^11.2.2"
+  }
+}

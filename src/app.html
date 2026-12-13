@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub Coder – code your WeDo 2.0 Smart Hub</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --panel: #ffffff; --ink: #1d2433; --muted: #667085;
+    --go: #22a559; --stop: #e5484d; --blue: #3b82f6; --line: #e3e7ef;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  body { display: flex; flex-direction: column; }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+    background: linear-gradient(90deg, #2b4fd8, #6a3fd8); color: #fff; flex-wrap: wrap;
+  }
+  header h1 { font-size: 20px; margin: 0 8px 0 0; white-space: nowrap; }
+  header .spacer { flex: 1; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 9px 16px;
+    cursor: pointer; background: #fff; color: var(--ink); box-shadow: 0 2px 0 rgba(0,0,0,.15);
+  }
+  button:active { transform: translateY(1px); box-shadow: none; }
+  button:disabled { opacity: .5; cursor: default; }
+  .big { font-size: 18px; padding: 10px 22px; }
+  .go { background: var(--go); color: #fff; }
+  .stop { background: var(--stop); color: #fff; }
+  .connect { background: #ffd43b; color: #3a2b00; }
+  .connected { background: #d3f9d8; color: #0b5c2a; }
+  #status { font-size: 14px; opacity: .95; white-space: nowrap; }
+  #battery { font-size: 14px; white-space: nowrap; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #blocklyDiv { flex: 1; min-width: 0; position: relative; }
+  aside {
+    width: 330px; background: var(--panel); border-left: 1px solid var(--line);
+    overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  #screen {
+    background: #10172a; color: #7cf29c; font-family: ui-monospace, Consolas, monospace;
+    font-size: 28px; min-height: 64px; border-radius: 10px; padding: 10px; word-break: break-word;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  #screen.error { color: #ffb4b4; font-size: 15px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { width: 70px; font-weight: 600; font-size: 14px; }
+  .row input[type=range] { flex: 1; }
+  .row .val { width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .small { font-size: 13px; padding: 6px 10px; border-radius: 9px; background: #eef1f7; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; padding: 0; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9cfdb; }
+  .notes { display: flex; flex-wrap: wrap; gap: 5px; }
+  .notes button { padding: 6px 9px; font-size: 13px; background: #fbe7fb; }
+  table.sensors { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.sensors td { padding: 4px 2px; border-bottom: 1px solid var(--line); }
+  table.sensors td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; }
+  .help { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .help ol { padding-left: 18px; margin: 4px 0; }
+  #nobt {
+    display: none; background: #fff3bf; color: #5c3c00; padding: 8px 14px; font-size: 14px; border-bottom: 1px solid #f0d77a;
+  }
+  .running-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #9aa3b5; margin-right: 6px; vertical-align: middle; }
+  .running-dot.on { background: #4dff88; box-shadow: 0 0 8px #4dff88; }
+  @media (max-width: 800px) {
+    main { flex-direction: column; }
+    aside { width: 100%; max-height: 40vh; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧱 Hub Coder</h1>
+  <button id="connectBtn" class="connect">🔗 Connect hub</button>
+  <span id="status">Not connected</span>
+  <span id="battery"></span>
+  <span class="spacer"></span>
+  <span><span id="runDot" class="running-dot"></span></span>
+  <button id="playBtn" class="go big">▶ Play</button>
+  <button id="stopBtn" class="stop big">■ Stop</button>
+</header>
+<div id="nobt">
+  ⚠️ This browser can't use Bluetooth. Please open this file in <b>Google Chrome</b> or <b>Microsoft Edge</b>
+  on a Windows PC, Mac, Chromebook or Android tablet. On an iPad, use the free <b>Bluefy</b> browser app.
+  You can still build programs here and try them without the hub.
+</div>
+<main>
+  <div id="blocklyDiv"></div>
+  <aside>
+    <div class="card">
+      <h2>🖥️ Screen</h2>
+      <div id="screen">Hello!</div>
+    </div>
+
+    <div class="card">
+      <h2>📡 Sensors (live)</h2>
+      <table class="sensors">
+        <tr><td>Port A</td><td id="portA">—</td></tr>
+        <tr><td>Port B</td><td id="portB">—</td></tr>
+        <tr><td>📏 Distance</td><td id="sDist">—</td></tr>
+        <tr><td>📐 Tilt</td><td id="sTilt">—</td></tr>
+        <tr><td>🔘 Hub button</td><td id="sBtn">—</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>🎮 Remote control</h2>
+      <div class="row"><label>Motor A</label><input id="mA" type="range" min="-100" max="100" value="0"><span class="val" id="mAv">0</span><button class="small" data-stop="A">Stop</button></div>
+      <div class="row"><label>Motor B</label><input id="mB" type="range" min="-100" max="100" value="0"><span class="val" id="mBv">0</span><button class="small" data-stop="B">Stop</button></div>
+      <div class="row" style="margin-top:10px"><label>Light</label><div class="swatches" id="swatches"></div></div>
+      <div class="row" style="align-items:flex-start;margin-top:10px"><label>Sound</label><div class="notes" id="notes"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>📁 My programs</h2>
+      <div class="files">
+        <button class="small" id="saveBtn">💾 Save to file</button>
+        <button class="small" id="openBtn">📂 Open file</button>
+        <button class="small" id="exampleBtn">✨ Example</button>
+        <button class="small" id="newBtn">🗑️ Start again</button>
+      </div>
+      <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+      <p class="help" style="margin:8px 0 0">Your work is also saved automatically in this browser.</p>
+    </div>
+
+    <div class="card help">
+      <h2>❓ How to use</h2>
+      <ol>
+        <li>Put fresh batteries in the Smart Hub.</li>
+        <li>Click <b>🔗 Connect hub</b>, then press the hub's green button (its light starts flashing).</li>
+        <li>Pick the hub from the list and click <b>Pair</b>. The hub light turns blue.</li>
+        <li>Drag blocks under <b>▶ when Play is clicked</b>, then click <b>▶ Play</b>.</li>
+      </ol>
+      Blocks that aren't joined to an orange "when…" block don't run.
+      Plug motors and sensors into port <b>A</b> or <b>B</b>. They show up under Sensors.
+    </div>
+  </aside>
+</main>
+
+<!--BLOCKLY-->
+
+<script>
+"use strict";
+/* =====================================================================
+ *  Bluetooth link to the WeDo 2.0 Smart Hub
+ * ===================================================================== */
+const UUID = (short) => `0000${short}-1212-efde-1523-785feabcd123`;
+const SVC_DEVICE   = UUID('1523');
+const SVC_IO       = UUID('4f0e');
+const CH_BUTTON    = UUID('1526');
+const CH_ATTACHED  = UUID('1527');
+const CH_VALUES    = UUID('1560');
+const CH_INPUT_CMD = UUID('1563');
+const CH_OUTPUT    = UUID('1565');
+
+const IO = { MOTOR: 1, PIEZO: 22, LED: 23, TILT: 34, DISTANCE: 35 };
+const IO_NAMES = { 1: '⚙️ Motor', 22: 'Buzzer', 23: 'Light', 34: '📐 Tilt sensor', 35: '📏 Motion sensor' };
+
+const COLOURS = {
+  red: [255, 0, 0], orange: [255, 70, 0], yellow: [255, 180, 0], green: [0, 255, 0],
+  cyan: [0, 200, 255], blue: [0, 0, 255], purple: [140, 0, 255], pink: [255, 0, 110],
+  white: [255, 255, 255], off: [0, 0, 0],
+};
+const COLOUR_CSS = {
+  red: '#ff2d2d', orange: '#ff8a00', yellow: '#ffd400', green: '#2bd94b', cyan: '#19c8ff',
+  blue: '#2457ff', purple: '#8a3dff', pink: '#ff3d9a', white: '#ffffff', off: '#333',
+};
+const NOTES = [
+  ['C', 262], ['D', 294], ['E', 330], ['F', 349], ['G', 392], ['A', 440], ['B', 494],
+  ['high C', 523], ['high D', 587], ['high E', 659],
+];
+
+class Hub {
+  constructor() {
+    this.device = null;
+    this.connected = false;
+    this.ports = { 1: null, 2: null };          // connectID -> IO type
+    this.ledId = 6; this.piezoId = 5;
+    this.queue = Promise.resolve();
+    this.lastMotor = { 1: null, 2: null };
+    this.lastLed = null;
+    this.sensors = { distanceRaw: null, distance: null, tiltX: 0, tiltY: 0, hasTilt: false, button: false };
+    this.distanceScale = null;                  // 10 if the hub reports 0..10, 1 if 0..100
+    this.onchange = () => {};
+  }
+
+  static available() { return !!(navigator.bluetooth && navigator.bluetooth.requestDevice); }
+
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SVC_DEVICE] }],
+      optionalServices: [SVC_IO, 'battery_service'],
+    });
+    this.device.addEventListener('gattserverdisconnected', () => this._onDisconnect());
+    const server = await this.device.gatt.connect();
+    const devSvc = await server.getPrimaryService(SVC_DEVICE);
+    const ioSvc = await server.getPrimaryService(SVC_IO);
+    this.chOut = await ioSvc.getCharacteristic(CH_OUTPUT);
+    this.chIn = await ioSvc.getCharacteristic(CH_INPUT_CMD);
+
+    const chValues = await ioSvc.getCharacteristic(CH_VALUES);
+    chValues.addEventListener('characteristicvaluechanged', (e) => this._onValue(e.target.value));
+    await chValues.startNotifications();
+
+    try {
+      const chBtn = await devSvc.getCharacteristic(CH_BUTTON);
+      chBtn.addEventListener('characteristicvaluechanged', (e) => {
+        this.sensors.button = e.target.value.getUint8(0) === 1;
+        this.onchange();
+      });
+      await chBtn.startNotifications();
+    } catch (e) { console.warn('No button notifications', e); }
+
+    const chAtt = await devSvc.getCharacteristic(CH_ATTACHED);
+    chAtt.addEventListener('characteristicvaluechanged', (e) => this._onAttached(e.target.value));
+    await chAtt.startNotifications();
+
+    this.connected = true;
+    this.lastMotor = { 1: null, 2: null }; this.lastLed = null;
+    // Put the hub light into "red/green/blue" mode, then make it green to say hello.
+    this._setupLed();
+    this.setLight(...COLOURS.green);
+    this.readBattery();
+    this.onchange();
+  }
+
+  disconnect() {
+    if (this.device && this.device.gatt.connected) this.device.gatt.disconnect();
+  }
+
+  _onDisconnect() {
+    this.connected = false;
+    this.ports = { 1: null, 2: null };
+    this.sensors.distance = null; this.sensors.hasTilt = false; this.sensors.button = false;
+    this.battery = null;
+    this.onchange();
+  }
+
+  async readBattery() {
+    try {
+      const svc = await this.device.gatt.getPrimaryService('battery_service');
+      const ch = await svc.getCharacteristic('battery_level');
+      const v = await ch.readValue();
+      this.battery = v.getUint8(0);
+      this.onchange();
+    } catch (e) { /* not every hub reports it */ }
+  }
+
+  _write(ch, bytes) {
+    const data = new Uint8Array(bytes);
+    this.queue = this.queue.then(() => {
+      if (!this.connected || !ch) return;
+      if (ch.properties && ch.properties.write === false && ch.writeValueWithoutResponse) {
+        return ch.writeValueWithoutResponse(data);
+      }
+      return ch.writeValueWithResponse ? ch.writeValueWithResponse(data) : ch.writeValue(data);
+    }).catch((e) => console.warn('Bluetooth write failed', e));
+    return this.queue;
+  }
+
+  // [command=1, write=2, connectID, ioType, mode, delta (uint32 LE), unit, notifications]
+  _inputFormat(id, type, mode, unit, notify) {
+    return this._write(this.chIn, [1, 2, id, type, mode, 1, 0, 0, 0, unit, notify ? 1 : 0]);
+  }
+  // [connectID, commandID, payload length, ...payload]
+  _output(id, cmd, payload) {
+    return this._write(this.chOut, [id, cmd, payload.length, ...payload]);
+  }
+
+  _setupLed() { return this._inputFormat(this.ledId, IO.LED, 1, 2, true); }
+
+  _onAttached(dv) {
+    const id = dv.getUint8(0);
+    const attached = dv.getUint8(1) === 1;
+    const type = dv.byteLength > 3 ? dv.getUint8(3) : null;
+    if (id === 1 || id === 2) {
+      this.ports[id] = attached ? type : null;
+      this.lastMotor[id] = null;
+      if (attached && type === IO.TILT) this._inputFormat(id, IO.TILT, 0, 0, true);
+      if (attached && type === IO.DISTANCE) this._inputFormat(id, IO.DISTANCE, 0, 1, true);
+      if (!attached || type !== IO.DISTANCE) {
+        if (![1, 2].some((p) => this.ports[p] === IO.DISTANCE)) this.sensors.distance = null;
+      }
+      if (![1, 2].some((p) => this.ports[p] === IO.TILT)) this.sensors.hasTilt = false;
+    } else if (attached && type === IO.LED) {
+      this.ledId = id; this._setupLed();
+    } else if (attached && type === IO.PIEZO) {
+      this.piezoId = id;
+    }
+    this.onchange();
+  }
+
+  _onValue(dv) {
+    if (dv.byteLength < 3) return;
+    const id = dv.getUint8(1);
+    const type = this.ports[id];
+    if (type === IO.DISTANCE) {
+      const raw = dv.byteLength >= 6 ? dv.getFloat32(2, true) : dv.getUint8(2);
+      this.sensors.distanceRaw = raw;
+      // Some hubs report 0–10, others 0–100. Work it out and always show 0–100.
+      if (raw > 10.5) this.distanceScale = 1;
+      const scale = this.distanceScale || (raw <= 10.5 ? 10 : 1);
+      this.sensors.distance = Math.max(0, Math.min(100, Math.round(raw * scale)));
+    } else if (type === IO.TILT) {
+      let x, y;
+      if (dv.byteLength >= 10) { x = dv.getFloat32(2, true); y = dv.getFloat32(6, true); }
+      else { x = dv.getInt8(2); y = dv.byteLength > 3 ? dv.getInt8(3) : 0; }
+      this.sensors.tiltX = Math.round(x); this.sensors.tiltY = Math.round(y);
+      this.sensors.hasTilt = true;
+    }
+    this.onchange();
+  }
+
+  // ---- outputs ------------------------------------------------------
+  motor(port, power) {         // power -100..100
+    power = Math.max(-100, Math.min(100, Math.round(Number(power) || 0)));
+    // Motors don't move at very low power, so scale 1..100 to 25..100
+    let raw = 0;
+    if (power !== 0) raw = Math.sign(power) * Math.round(25 + Math.abs(power) * 0.75);
+    const ids = port === 'AB' ? [1, 2] : [port === 'B' ? 2 : 1];
+    for (const id of ids) {
+      if (this.lastMotor[id] === raw) continue;
+      this.lastMotor[id] = raw;
+      this._output(id, 1, [raw & 0xff]);
+    }
+  }
+  setLight(r, g, b) {
+    const key = `${r},${g},${b}`;
+    if (this.lastLed === key) return;
+    this.lastLed = key;
+    this._output(this.ledId, 4, [r & 255, g & 255, b & 255]);
+  }
+  tone(freq, ms) {
+    freq = Math.max(20, Math.min(10000, Math.round(freq)));
+    ms = Math.max(1, Math.min(65000, Math.round(ms)));
+    this._output(this.piezoId, 2, [freq & 255, freq >> 8, ms & 255, ms >> 8]);
+  }
+  stopTone() { this._output(this.piezoId, 3, []); }
+  allOff() {
+    this.lastMotor = { 1: null, 2: null };
+    this.motor('AB', 0);
+    this.stopTone();
+  }
+
+  // ---- sensor helpers -----------------------------------------------
+  tiltAngles() {
+    const { tiltX: x, tiltY: y } = this.sensors;
+    return { up: -y, down: y, left: -x, right: x };
+  }
+  tiltDirection() {
+    if (!this.sensors.hasTilt) return 'level';
+    const a = this.tiltAngles();
+    let best = 'level', bestV = 12;               // needs more than 12° to count as tilted
+    for (const k of ['up', 'down', 'left', 'right']) if (a[k] > bestV) { best = k; bestV = a[k]; }
+    return best;
+  }
+}
+
+const hub = new Hub();
+
+/* =====================================================================
+ *  Blocks
+ * ===================================================================== */
+const PORTS = [['A', 'A'], ['B', 'B'], ['A + B', 'AB']];
+const DIRS = [['↻ this way', '1'], ['↺ that way', '-1']];
+const TILTS = [['⬆️ up', 'up'], ['⬇️ down', 'down'], ['⬅️ left', 'left'], ['➡️ right', 'right'], ['any way', 'any'], ['➖ not at all (level)', 'level']];
+const TILT_ANGLES = TILTS.slice(0, 4);
+const COLOUR_MENU = [['🔴 red', 'red'], ['🟠 orange', 'orange'], ['🟡 yellow', 'yellow'], ['🟢 green', 'green'],
+  ['🩵 light blue', 'cyan'], ['🔵 blue', 'blue'], ['🟣 purple', 'purple'], ['🩷 pink', 'pink'], ['⚪ white', 'white'], ['⚫ off', 'off']];
+const NOTE_MENU = NOTES.map(([n, f]) => [n, String(f)]);
+
+const C = { start: '#ff9f1a', motor: '#3b82f6', light: '#9b5cf6', sound: '#d65cd6', sensor: '#0fb5d6', control: '#f2b705', screen: '#59c059' };
+
+const theme = Blockly.Theme.defineTheme('hubTheme', {
+  base: Blockly.Themes.Classic,
+  blockStyles: { hat_blocks: { colourPrimary: C.start, colourSecondary: '#ffc26b', colourTertiary: '#d9820f', hat: 'cap' } },
+  fontStyle: { family: '"Segoe UI", system-ui, sans-serif', weight: '600', size: 12 },
+  componentStyles: { workspaceBackgroundColour: '#f9fafc', toolboxBackgroundColour: '#ffffff', flyoutBackgroundColour: '#eef1f7' },
+});
+
+const num = (name) => ({ type: 'input_value', name, check: 'Number' });
+
+Blockly.defineBlocksWithJsonArray([
+  // --- start (hat) blocks
+  { type: 'hub_when_play', message0: '▶ when Play is clicked', nextStatement: null, style: 'hat_blocks',
+    tooltip: 'Runs the blocks underneath when you click Play.' },
+  { type: 'hub_when_button', message0: '🔘 when the hub button is pressed', nextStatement: null, style: 'hat_blocks',
+    tooltip: 'Runs while the program is playing, each time the green button on the hub is pressed.' },
+  { type: 'hub_when_close', message0: '📏 when something is closer than %1', args0: [{ type: 'field_number', name: 'N', value: 30, min: 0, max: 100 }],
+    nextStatement: null, style: 'hat_blocks', tooltip: 'Distance goes from 0 (touching) to 100 (far away).' },
+  { type: 'hub_when_tilted', message0: '📐 when tilted %1', args0: [{ type: 'field_dropdown', name: 'DIR', options: TILTS }],
+    nextStatement: null, style: 'hat_blocks' },
+
+  // --- motor
+  { type: 'hub_motor_on', message0: '⚙️ motor %1 turn %2 power %3', args0: [
+      { type: 'field_dropdown', name: 'PORT', options: PORTS }, { type: 'field_dropdown', name: 'DIR', options: DIRS }, num('POWER')],
+    inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motor,
+    tooltip: 'Starts the motor and keeps it going. Power is 0 to 100.' },
+  { type: 'hub_motor_on_for', message0: '⚙️ motor %1 turn %2 power %3 for %4 seconds', args0: [
+      { type: 'field_dropdown', name: 'PORT', options: PORTS }, { type: 'field_dropdown', name: 'DIR', options: DIRS }, num('POWER'), num('SECS')],
+    inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motor },
+  { type: 'hub_motor_stop', message0: '⚙️ motor %1 stop', args0: [{ type: 'field_dropdown', name: 'PORT', options: PORTS }],
+    previousStatement: null, nextStatement: null, colour: C.motor },
+
+  // --- light
+  { type: 'hub_light', message0: '💡 hub light %1', args0: [{ type: 'field_dropdown', name: 'COLOUR', options: COLOUR_MENU }],
+    previousStatement: null, nextStatement: null, colour: C.light },
+  { type: 'hub_light_rgb', message0: '💡 hub light red %1 green %2 blue %3', args0: [num('R'), num('G'), num('B')],
+    inputsInline: true, previousStatement: null, nextStatement: null, colour: C.light, tooltip: 'Each number is 0 to 255.' },
+  { type: 'hub_light_random', message0: '💡 hub light random colour', previousStatement: null, nextStatement: null, colour: C.light },
+
+  // --- sound
+  { type: 'hub_note', message0: '🎵 play note %1 for %2 seconds', args0: [{ type: 'field_dropdown', name: 'NOTE', options: NOTE_MENU }, num('SECS')],
+    inputsInline: true, previousStatement: null, nextStatement: null, colour: C.sound },
+  { type: 'hub_tone', message0: '🔊 beep at %1 Hz for %2 seconds', args0: [num('FREQ'), num('SECS')],
+    inputsInline: true, previousStatement: null, nextStatement: null, colour: C.sound, tooltip: 'Try numbers between 200 and 2000.' },
+  { type: 'hub_speak', message0: '🗣️ computer says %1', args0: [{ type: 'input_value', name: 'TEXT' }],
+    previousStatement: null, nextStatement: null, colour: C.sound, tooltip: 'The computer reads the words out loud.' },
+
+  // --- sensors
+  { type: 'hub_distance', message0: '📏 distance', output: 'Number', colour: C.sensor, tooltip: '0 = touching, 100 = far away' },
+  { type: 'hub_is_close', message0: '📏 something closer than %1 ?', args0: [num('N')], inputsInline: true, output: 'Boolean', colour: C.sensor },
+  { type: 'hub_tilted', message0: '📐 tilted %1 ?', args0: [{ type: 'field_dropdown', name: 'DIR', options: TILTS }], output: 'Boolean', colour: C.sensor },
+  { type: 'hub_tilt_angle', message0: '📐 tilt angle %1', args0: [{ type: 'field_dropdown', name: 'DIR', options: TILT_ANGLES }], output: 'Number', colour: C.sensor },
+  { type: 'hub_button', message0: '🔘 hub button pressed?', output: 'Boolean', colour: C.sensor },
+  { type: 'hub_timer', message0: '⏱️ timer', output: 'Number', colour: C.sensor, tooltip: 'Seconds since Play (or since the timer was reset).' },
+  { type: 'hub_reset_timer', message0: '⏱️ reset timer', previousStatement: null, nextStatement: null, colour: C.sensor },
+
+  // --- control
+  { type: 'hub_wait', message0: '⏳ wait %1 seconds', args0: [num('SECS')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.control },
+  { type: 'hub_wait_until', message0: '⏳ wait until %1', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }],
+    previousStatement: null, nextStatement: null, colour: C.control },
+  { type: 'hub_forever', message0: '🔁 forever %1 %2', args0: [{ type: 'input_dummy' }, { type: 'input_statement', name: 'DO' }],
+    previousStatement: null, colour: C.control },
+  { type: 'hub_stop', message0: '⛔ stop everything', previousStatement: null, colour: C.control },
+
+  // --- screen
+  { type: 'hub_show', message0: '🖥️ show %1', args0: [{ type: 'input_value', name: 'VALUE' }], previousStatement: null, nextStatement: null, colour: C.screen },
+]);
+
+/* ---- code generator: each block becomes a line of JavaScript ---- */
+const gen = javascript.javascriptGenerator;
+const Order = javascript.Order;
+gen.INFINITE_LOOP_TRAP = 'await api.tick();\n';
+const v = (b, name, dflt = '0') => gen.valueToCode(b, name, Order.NONE) || dflt;
+const q = JSON.stringify;
+const F = gen.forBlock;
+
+['hub_when_play', 'hub_when_button', 'hub_when_close', 'hub_when_tilted'].forEach((t) => { F[t] = () => ''; });
+F.hub_motor_on = (b) => `await api.motor(${q(b.getFieldValue('PORT'))}, (${v(b, 'POWER', '50')}) * ${b.getFieldValue('DIR')});\n`;
+F.hub_motor_on_for = (b) => `await api.motorFor(${q(b.getFieldValue('PORT'))}, (${v(b, 'POWER', '50')}) * ${b.getFieldValue('DIR')}, ${v(b, 'SECS', '1')});\n`;
+F.hub_motor_stop = (b) => `await api.motor(${q(b.getFieldValue('PORT'))}, 0);\n`;
+F.hub_light = (b) => `await api.light(${q(b.getFieldValue('COLOUR'))});\n`;
+F.hub_light_rgb = (b) => `await api.lightRgb(${v(b, 'R')}, ${v(b, 'G')}, ${v(b, 'B')});\n`;
+F.hub_light_random = () => `await api.lightRandom();\n`;
+F.hub_note = (b) => `await api.tone(${b.getFieldValue('NOTE')}, ${v(b, 'SECS', '0.5')});\n`;
+F.hub_tone = (b) => `await api.tone(${v(b, 'FREQ', '440')}, ${v(b, 'SECS', '0.5')});\n`;
+F.hub_speak = (b) => `await api.speak(${v(b, 'TEXT', "''")});\n`;
+F.hub_distance = () => ['api.distance()', Order.FUNCTION_CALL];
+F.hub_is_close = (b) => [`(api.distance() < (${v(b, 'N', '30')}))`, Order.RELATIONAL];
+F.hub_tilted = (b) => [`api.tilted(${q(b.getFieldValue('DIR'))})`, Order.FUNCTION_CALL];
+F.hub_tilt_angle = (b) => [`api.tiltAngle(${q(b.getFieldValue('DIR'))})`, Order.FUNCTION_CALL];
+F.hub_button = () => ['api.button()', Order.FUNCTION_CALL];
+F.hub_timer = () => ['api.timer()', Order.FUNCTION_CALL];
+F.hub_reset_timer = () => 'api.resetTimer();\n';
+F.hub_wait = (b) => `await api.wait(${v(b, 'SECS', '1')});\n`;
+F.hub_wait_until = (b) => `while (!(${v(b, 'COND', 'false')})) { await api.tick(); }\n`;
+F.hub_forever = (b) => `while (true) {\nawait api.tick();\n${gen.statementToCode(b, 'DO')}}\n`;
+F.hub_stop = () => 'api.stopAll();\nawait api.tick();\n';
+F.hub_show = (b) => `api.show(${v(b, 'VALUE', "''")});\nawait api.tick();\n`;
+
+/* ---- toolbox ---- */
+const shadowNum = (n) => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+const toolbox = {
+  kind: 'categoryToolbox',
+  contents: [
+    { kind: 'category', name: 'Start', colour: C.start, contents: [
+      { kind: 'block', type: 'hub_when_play' }, { kind: 'block', type: 'hub_when_button' },
+      { kind: 'block', type: 'hub_when_close' }, { kind: 'block', type: 'hub_when_tilted' }] },
+    { kind: 'category', name: 'Motor', colour: C.motor, contents: [
+      { kind: 'block', type: 'hub_motor_on_for', inputs: { POWER: shadowNum(50), SECS: shadowNum(1) } },
+      { kind: 'block', type: 'hub_motor_on', inputs: { POWER: shadowNum(50) } },
+      { kind: 'block', type: 'hub_motor_stop' }] },
+    { kind: 'category', name: 'Light', colour: C.light, contents: [
+      { kind: 'block', type: 'hub_light' }, { kind: 'block', type: 'hub_light_random' },
+      { kind: 'block', type: 'hub_light_rgb', inputs: { R: shadowNum(255), G: shadowNum(100), B: shadowNum(0) } }] },
+    { kind: 'category', name: 'Sound', colour: C.sound, contents: [
+      { kind: 'block', type: 'hub_note', inputs: { SECS: shadowNum(0.5) } },
+      { kind: 'block', type: 'hub_tone', inputs: { FREQ: shadowNum(600), SECS: shadowNum(0.3) } },
+      { kind: 'block', type: 'hub_speak', inputs: { TEXT: { shadow: { type: 'text', fields: { TEXT: 'Hello!' } } } } }] },
+    { kind: 'category', name: 'Sensors', colour: C.sensor, contents: [
+      { kind: 'block', type: 'hub_distance' }, { kind: 'block', type: 'hub_is_close', inputs: { N: shadowNum(30) } },
+      { kind: 'block', type: 'hub_tilted' }, { kind: 'block', type: 'hub_tilt_angle' },
+      { kind: 'block', type: 'hub_button' }, { kind: 'block', type: 'hub_timer' }, { kind: 'block', type: 'hub_reset_timer' }] },
+    { kind: 'category', name: 'Wait & Repeat', colour: C.control, contents: [
+      { kind: 'block', type: 'hub_wait', inputs: { SECS: shadowNum(1) } },
+      { kind: 'block', type: 'hub_wait_until' },
+      { kind: 'block', type: 'controls_repeat_ext', inputs: { TIMES: shadowNum(3) } },
+      { kind: 'block', type: 'hub_forever' },
+      { kind: 'block', type: 'controls_whileUntil' },
+      { kind: 'block', type: 'hub_stop' }] },
+    { kind: 'category', name: 'If', colour: '#5b80a5', contents: [
+      { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'controls_if', extraState: { hasElse: true } },
+      { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' },
+      { kind: 'block', type: 'logic_negate' }, { kind: 'block', type: 'logic_boolean' }] },
+    { kind: 'category', name: 'Numbers', colour: '#5b67a5', contents: [
+      { kind: 'block', type: 'math_number' }, { kind: 'block', type: 'math_arithmetic' },
+      { kind: 'block', type: 'math_random_int', inputs: { FROM: shadowNum(1), TO: shadowNum(10) } },
+      { kind: 'block', type: 'math_round' }, { kind: 'block', type: 'text' }, { kind: 'block', type: 'text_join' }] },
+    { kind: 'category', name: 'Screen', colour: C.screen, contents: [
+      { kind: 'block', type: 'hub_show', inputs: { VALUE: { shadow: { type: 'text', fields: { TEXT: 'Hello!' } } } } },
+      { kind: 'block', type: 'hub_show', inputs: { VALUE: { block: { type: 'hub_distance' } } } }] },
+    { kind: 'category', name: 'Variables', colour: '#a55b80', custom: 'VARIABLE' },
+  ],
+};
+
+// Blockly's little pictures (zoom buttons, bin) are built into this file so it works offline.
+(function useBuiltInMedia() {
+  const fix = (el) => {
+    for (const attr of ['href', 'xlink:href', 'src']) {
+      const val = el.getAttribute && el.getAttribute(attr);
+      if (val && val.startsWith('hubmedia/') && window.HUB_MEDIA[val.slice(9)]) {
+        if (attr === 'xlink:href') el.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', window.HUB_MEDIA[val.slice(9)]);
+        else el.setAttribute(attr, window.HUB_MEDIA[val.slice(9)]);
+      }
+    }
+  };
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === 'attributes') fix(m.target);
+      for (const n of m.addedNodes || []) if (n.nodeType === 1) { fix(n); n.querySelectorAll && n.querySelectorAll('image,img').forEach(fix); }
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['href', 'xlink:href', 'src'] });
+})();
+
+const workspace = Blockly.inject('blocklyDiv', {
+  media: 'hubmedia/',
+  toolbox, theme, renderer: 'zelos', trashcan: true, sounds: false,
+  zoom: { controls: true, wheel: true, startScale: 0.9, maxScale: 2, minScale: 0.4 },
+  grid: { spacing: 28, length: 2, colour: '#e3e7ef', snap: false },
+  move: { scrollbars: true, drag: true, wheel: false },
+});
+
+/* ---- example program, save & load ---- */
+const EXAMPLE = { blocks: { languageVersion: 0, blocks: [
+  { type: 'hub_when_play', x: 40, y: 40, next: { block:
+    { type: 'hub_light', fields: { COLOUR: 'green' }, next: { block:
+    { type: 'hub_show', inputs: { VALUE: { shadow: { type: 'text', fields: { TEXT: 'Go!' } } } }, next: { block:
+    { type: 'hub_motor_on_for', fields: { PORT: 'A', DIR: '1' }, inputs: { POWER: shadowNum(60), SECS: shadowNum(2) }, next: { block:
+    { type: 'hub_note', fields: { NOTE: '523' }, inputs: { SECS: shadowNum(0.3) }, next: { block:
+    { type: 'hub_light', fields: { COLOUR: 'blue' } } } } } } } } } } } },
+  { type: 'hub_when_close', x: 40, y: 440, fields: { N: 30 }, next: { block:
+    { type: 'hub_light', fields: { COLOUR: 'red' }, next: { block:
+    { type: 'hub_tone', inputs: { FREQ: shadowNum(800), SECS: shadowNum(0.2) }, next: { block:
+    { type: 'hub_show', inputs: { VALUE: { shadow: { type: 'text', fields: { TEXT: 'Too close!' } } } } } } } } } } },
+] } };
+
+const STORE_KEY = 'hubcoder.workspace.v1';
+function loadJson(json) {
+  workspace.clear();
+  Blockly.serialization.workspaces.load(json, workspace);
+}
+try {
+  const saved = localStorage.getItem(STORE_KEY);
+  loadJson(saved ? JSON.parse(saved) : EXAMPLE);
+} catch (e) { loadJson(EXAMPLE); }
+workspace.addChangeListener((e) => {
+  if (e.isUiEvent) return;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(Blockly.serialization.workspaces.save(workspace))); } catch (_) {}
+});
+
+document.getElementById('saveBtn').onclick = () => {
+  const name = (prompt('Name your program:', 'my-robot') || '').trim();
+  if (!name) return;
+  const blob = new Blob([JSON.stringify(Blockly.serialization.workspaces.save(workspace), null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w\- ]+/g, '') + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+const fileInput = document.getElementById('fileInput');
+document.getElementById('openBtn').onclick = () => fileInput.click();
+fileInput.onchange = async () => {
+  const f = fileInput.files[0]; if (!f) return;
+  try { loadJson(JSON.parse(await f.text())); } catch (e) { alert("Sorry, that file couldn't be opened."); }
+  fileInput.value = '';
+};
+document.getElementById('exampleBtn').onclick = () => { if (confirm('Replace your blocks with the example?')) loadJson(EXAMPLE); };
+document.getElementById('newBtn').onclick = () => {
+  if (confirm('Clear all your blocks and start again?')) loadJson({ blocks: { languageVersion: 0, blocks: [{ type: 'hub_when_play', x: 40, y: 40 }] } });
+};
+
+/* =====================================================================
+ *  Running programs
+ * ===================================================================== */
+const screenEl = document.getElementById('screen');
+function show(value, isError) {
+  screenEl.textContent = String(value);
+  screenEl.classList.toggle('error', !!isError);
+}
+
+class StopSignal extends Error {}
+let run = null;
+
+function compile() {
+  gen.init(workspace);
+  const scripts = [];
+  for (const top of workspace.getTopBlocks(true)) {
+    if (!top.type.startsWith('hub_when_') || !top.isEnabled()) continue;
+    const next = top.getNextBlock();
+    let body = next ? gen.blockToCode(next) : '';
+    if (Array.isArray(body)) body = body[0];
+    let cond = null;
+    if (top.type === 'hub_when_button') cond = 'api.button()';
+    if (top.type === 'hub_when_close') cond = `api.distance() < ${Number(top.getFieldValue('N')) || 0}`;
+    if (top.type === 'hub_when_tilted') cond = `api.tilted(${q(top.getFieldValue('DIR'))})`;
+    scripts.push({ cond, body });
+  }
+  const defs = gen.finish('');
+  const src = `${defs}\nreturn [\n${scripts.map((s) =>
+    `{ cond: ${s.cond ? `() => (${s.cond})` : 'null'}, run: async () => {\n${s.body}\n} }`).join(',\n')}\n];`;
+  return { src, count: scripts.length };
+}
+
+function makeApi(r) {
+  const check = () => { if (r.stopped) throw new StopSignal(); };
+  const sleep = (ms) => new Promise((resolve, reject) => {
+    check();
+    const t = setTimeout(() => { r.sleepers.delete(rej); resolve(); }, Math.max(0, ms));
+    const rej = () => { clearTimeout(t); reject(new StopSignal()); };
+    r.sleepers.add(rej);
+  });
+  const n = (x) => Number(x) || 0;
+  return {
+    tick: () => sleep(15),
+    wait: (s) => sleep(n(s) * 1000),
+    async motor(port, power) { check(); hub.motor(port, n(power)); updateRemote(port, n(power)); },
+    async motorFor(port, power, secs) {
+      check(); hub.motor(port, n(power)); updateRemote(port, n(power));
+      try { await sleep(n(secs) * 1000); } finally { if (!r.stopped) { hub.motor(port, 0); updateRemote(port, 0); } }
+    },
+    async light(name) { check(); const c = COLOURS[name] || COLOURS.off; hub.setLight(...c); },
+    async lightRgb(red, g, b) { check(); hub.setLight(n(red), n(g), n(b)); },
+    async lightRandom() { check(); const keys = Object.keys(COLOURS).filter((k) => k !== 'off'); hub.setLight(...COLOURS[keys[Math.floor(Math.random() * keys.length)]]); },
+    async tone(freq, secs) { check(); const ms = n(secs) * 1000; playTone(n(freq), ms); await sleep(ms); },
+    async speak(text) {
+      check();
+      if (!window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance(String(text));
+      await new Promise((resolve) => {
+        u.onend = u.onerror = resolve; r.sleepers.add(resolve); speechSynthesis.speak(u);
+      });
+      check();
+    },
+    distance: () => hub.sensors.distance ?? 100,
+    tilted: (dir) => { const d = hub.tiltDirection(); return dir === 'any' ? d !== 'level' : d === dir; },
+    tiltAngle: (dir) => (hub.sensors.hasTilt ? hub.tiltAngles()[dir] : 0),
+    button: () => hub.sensors.button,
+    timer: () => Math.round((performance.now() - r.timerStart) / 100) / 10,
+    resetTimer: () => { r.timerStart = performance.now(); },
+    show: (value) => { check(); show(typeof value === 'number' ? Math.round(value * 100) / 100 : value); },
+    stopAll: () => { stopProgram(); },
+  };
+}
+
+function playTone(freq, ms) {
+  if (hub.connected) { hub.tone(freq, ms); return; }
+  // No hub connected: beep through the computer speakers instead.
+  try {
+    const ctx = playTone.ctx || (playTone.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = freq; g.gain.value = 0.05;
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + ms / 1000);
+  } catch (e) { /* no audio */ }
+}
+
+function startProgram() {
+  stopProgram(true);
+  let factory, compiled;
+  try {
+    compiled = compile();
+    factory = new Function('api', compiled.src);
+  } catch (e) {
+    console.error(e); show('Oops, something in the blocks is not right: ' + e.message, true); return;
+  }
+  if (!compiled.count) { show('Add a ▶ "when Play is clicked" block, then put blocks under it.', true); return; }
+  const r = { stopped: false, sleepers: new Set(), timerStart: performance.now(), running: 0, watchers: [] };
+  run = r;
+  const api = makeApi(r);
+  let scripts;
+  try { scripts = factory(api); } catch (e) { show('Oops: ' + e.message, true); run = null; return; }
+  show('▶');
+  const launch = (s) => {
+    s.busy = true; r.running++; setRunning(true);
+    s.run().catch((e) => {
+      if (!(e instanceof StopSignal) && !r.stopped) { console.error(e); show('Oops: ' + e.message, true); }
+    }).finally(() => {
+      s.busy = false; r.running--;
+      if (r === run && r.running === 0 && r.watchers.length === 0) finish(r);
+    });
+  };
+  for (const s of scripts) {
+    if (!s.cond) { launch(s); continue; }
+    s.prev = true;                        // only start on a change, not if already true at Play
+    try { s.prev = !!s.cond(); } catch (_) {}
+    r.watchers.push(s);
+  }
+  if (r.watchers.length) {
+    setRunning(true);
+    r.interval = setInterval(() => {
+      if (r.stopped) return;
+      for (const s of r.watchers) {
+        let now = false;
+        try { now = !!s.cond(); } catch (_) {}
+        if (now && !s.prev && !s.busy) launch(s);
+        s.prev = now;
+      }
+    }, 20);
+  } else if (r.running === 0) finish(r);
+}
+
+function finish(r) {
+  if (run === r) { run = null; setRunning(false); }
+}
+
+function stopProgram(quiet) {
+  const r = run;
+  if (r) {
+    r.stopped = true;
+    clearInterval(r.interval);
+    for (const s of [...r.sleepers]) { try { s(); } catch (_) {} }
+    r.sleepers.clear();
+    run = null;
+  }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (hub.connected) hub.allOff();
+  updateRemote('AB', 0);
+  setRunning(false);
+  if (!quiet) show('■ Stopped');
+}
+
+function setRunning(on) { document.getElementById('runDot').classList.toggle('on', on); }
+
+document.getElementById('playBtn').onclick = () => startProgram();
+document.getElementById('stopBtn').onclick = () => stopProgram();
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') stopProgram(); });
+
+/* =====================================================================
+ *  Connect button, live sensor panel and remote control
+ * ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const connectBtn = $('connectBtn');
+
+if (!Hub.available()) { $('nobt').style.display = 'block'; connectBtn.disabled = true; }
+
+connectBtn.onclick = async () => {
+  if (hub.connected) { stopProgram(true); hub.disconnect(); return; }
+  try {
+    connectBtn.disabled = true; $('status').textContent = 'Connecting…';
+    await hub.connect();
+  } catch (e) {
+    console.warn(e);
+    $('status').textContent = e.name === 'NotFoundError' ? 'Not connected' : 'Could not connect: ' + e.message;
+  } finally {
+    connectBtn.disabled = false; refresh();
+  }
+};
+
+let refreshPending = false;
+let wasConnected = false;
+hub.onchange = () => {
+  if (refreshPending) return;
+  refreshPending = true;
+  requestAnimationFrame(() => { refreshPending = false; refresh(); });
+};
+
+function refresh() {
+  connectBtn.textContent = hub.connected ? '✅ Connected (click to disconnect)' : '🔗 Connect hub';
+  connectBtn.className = hub.connected ? 'connected' : 'connect';
+  if (hub.connected) { $('status').textContent = (hub.device && hub.device.name) || 'Smart Hub'; wasConnected = true; }
+  else if (wasConnected) { $('status').textContent = 'Hub disconnected'; wasConnected = false; stopProgram(true); }
+  $('battery').textContent = hub.connected && hub.battery != null ? `🔋 ${hub.battery}%` : '';
+  const portName = (id) => (!hub.connected ? '—' : hub.ports[id] == null ? 'empty' : IO_NAMES[hub.ports[id]] || `device ${hub.ports[id]}`);
+  $('portA').textContent = portName(1);
+  $('portB').textContent = portName(2);
+  $('sDist').textContent = hub.sensors.distance == null ? '—' : hub.sensors.distance;
+  $('sTilt').textContent = !hub.sensors.hasTilt ? '—'
+    : { level: '➖ level', up: '⬆️ up', down: '⬇️ down', left: '⬅️ left', right: '➡️ right' }[hub.tiltDirection()];
+  $('sBtn').textContent = hub.connected ? (hub.sensors.button ? 'PRESSED' : 'not pressed') : '—';
+}
+
+function updateRemote(port, power) {
+  for (const p of port === 'AB' ? ['A', 'B'] : [port]) {
+    $('m' + p).value = power; $('m' + p + 'v').textContent = Math.round(power);
+  }
+}
+for (const p of ['A', 'B']) {
+  $('m' + p).addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    $('m' + p + 'v').textContent = val;
+    hub.motor(p, val);
+  });
+}
+document.querySelectorAll('[data-stop]').forEach((b) => b.onclick = () => { hub.motor(b.dataset.stop, 0); updateRemote(b.dataset.stop, 0); });
+
+for (const [name] of COLOUR_MENU.map(([, k]) => [k])) {
+  const b = document.createElement('button');
+  b.className = 'swatch'; b.title = name; b.style.background = COLOUR_CSS[name];
+  b.onclick = () => hub.setLight(...COLOURS[name]);
+  $('swatches').appendChild(b);
+}
+for (const [label, f] of NOTES) {
+  const b = document.createElement('button');
+  b.textContent = label; b.onclick = () => playTone(f, 300);
+  $('notes').appendChild(b);
+}
+refresh();
+</script>
+</body>
+</html>
